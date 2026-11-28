@@ -230,7 +230,9 @@ function wipeGo(fn,wait){
 }
 function show(key,path){
  if(S.sec===key&&!S.panel&&!path&&frames[key]){_show(key,path);return}
- wipeGo(()=>_show(key,path));
+ const fresh=!frames[key];
+ /* primeiro acesso: a cortina só sai depois que a página do blog carregou */
+ wipeGo(()=>_show(key,path),fresh?()=>new Promise(r=>{const f=frames[key].f,h=()=>{f.removeEventListener('load',h);r()};f.addEventListener('load',h)}):undefined);
 }
 function _show(key,path){
  S.sec=key;S.panel=null;ensure(key,path);
