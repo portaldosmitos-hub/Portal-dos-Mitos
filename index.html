@@ -13,7 +13,6 @@
 :root{--star:rgba(255,226,170,.85);--gold:#f6c667;--bg:#2a0c10;--surf:#3a1219;--hdr:#1f080b;--ink:#f7ece8;--mute:#d1a9a3;--line:#5c242b;--brand:#b01620;--acc:#ff8a80;--onb:#fff;--ui:system-ui,-apple-system,"Segoe UI",sans-serif;--hh:62px;--nh:60px}
 :root[data-theme=light]{--star:rgba(176,22,32,.4);--gold:#b8860b;--bg:#f7f2f1;--surf:#fff;--hdr:#fffaf9;--ink:#2b1517;--mute:#6d5557;--line:#e6d9d7;--acc:#b01620}
 :root[data-theme=bw]{--star:rgba(0,0,0,.4);--gold:#222;--bg:#fff;--surf:#f1f1f1;--hdr:#fff;--ink:#000;--mute:#3a3a3a;--line:#b5b5b5;--brand:#000;--acc:#000;--onb:#fff}
-[data-theme=bw] #logo img{filter:grayscale(1)}
 [data-theme=bw] .ind::before{background:#000;box-shadow:none}
 [data-theme=bw] .ind::after{background:radial-gradient(65% 80% at 50% 0,rgba(0,0,0,.1),transparent 72%)}
 [data-theme=bw] nav .on .i{stroke:#000;filter:none}
@@ -59,7 +58,6 @@ header .ic.on span{color:#ffc94d}
 .ring circle{fill:none;stroke:var(--gold)}
 .ring .f{fill:var(--gold);stroke:none}
 .wbox .wm{position:relative;width:58%;height:auto;filter:drop-shadow(0 0 14px rgba(255,150,80,.6));animation:wlogo .75s cubic-bezier(.2,.8,.3,1) both}
-[data-theme=bw] #wipe{filter:grayscale(1)}
 @media(max-height:560px){.wbox{width:min(70vw,260px)}}
 @keyframes wlogo{0%{opacity:0;transform:scale(.7)}45%{opacity:1}100%{opacity:1;transform:scale(1)}}
 .fr iframe{border:0;display:block;width:100%;height:100%;background:#fff;position:relative}
@@ -180,13 +178,13 @@ const ico=n=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${ICONS[n]}<
 const NAV=[['home','home','Início'],['mapa','mapa','Mapa'],['glos','glos','Glossário'],['fav','fav','Favoritos'],['more','more','Mais']];
 const S={sec:'home',panel:null,theme:store.get('theme','blog'),notif:store.get('notif',false),fav:store.get('favs',[]),newest:null,latest:null,ins:null};
 Object.assign(S,{fx:store.get('fx',true),zoom:store.get('zoom',1),hist:store.get('hist',[]),linked:false,day:store.get('day',null)});
-const VER='2.8';
+const VER='2.9';
 /* Avisos instantâneos (servidor gratuito na Cloudflare). Preencha PUSH_URL com o endereço do Worker
    depois de implantá-lo, por exemplo: 'https://portal-mitos-push.SEU-USUARIO.workers.dev' */
 const PUSH_URL='https://portal-dos-mitos.portaldosmitos.workers.dev';
 const VAPID_PUBLIC='BAQvnTwBca7DFYAjzR2lKV-LpD6VZzbS8DOOJ0_bShEbpmIVfOgM7iwmPQiVS8pnjDyJaiVzZzuLRTqiL6318W0';
 const u8=b=>{const s=(b+'='.repeat((4-b.length%4)%4)).replace(/-/g,'+').replace(/_/g,'/'),r=atob(s);return Uint8Array.from(r,c=>c.charCodeAt(0))};
-const SNIP_REQ=4;
+const SNIP_REQ=5;
 Object.assign(S,{cols:store.get('cols',[]),favQ:'',favCol:'',favTag:'',favSort:store.get('favSort','r'),toastFn:null});
 S.fav.forEach(f=>{if(!Array.isArray(f.cols))f.cols=[]});
 const nz=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -377,7 +375,7 @@ function renderMore(){
  <h2>Ajustes do app</h2>
  <div class="row"><div>Avisar sobre novos mitos<small id="nDiag">${np==='denied'?'Bloqueado nas configurações do navegador.':'Enquanto o app estiver aberto ou instalado.'}</small></div><span style="display:flex;gap:8px;flex:none">${S.notif?'<button class="chip" data-ntest>Testar</button>':''}<button class="chip ${S.notif?'on':''}" data-notif>${S.notif?'Ativado ✓':'Ativar'}</button></span></div>
  <div class="row"><div>Efeito de transição<small>Cortina com o logo ao trocar de página.</small></div><button class="chip ${S.fx?'on':''}" data-fx>${S.fx?'Ativado ✓':'Ativar'}</button></div>
- <div class="row" style="flex-wrap:wrap"><div>Cores do app<small>${S.theme==='bw'?'Preto e branco: fundo branco e textos pretos no app e nas páginas de leitura do blog (posts e páginas).':'Vermelho, claro, escuro ou preto e branco.'}</small></div><div class="seg full">${[['blog','Vermelho'],['light','Claro'],['dark','Escuro'],['bw','P&amp;B']].map(([k,l])=>`<button data-theme="${k}" class="${S.theme===k?'on':''}">${l}</button>`).join('')}</div></div>
+ <div class="row" style="flex-wrap:wrap"><div>Cores do app<small>${S.theme==='bw'?'Preto e branco: fundo branco e textos pretos no app e na leitura do blog. As imagens não mudam.':'Vermelho, claro, escuro ou preto e branco.'}</small></div><div class="seg full">${[['blog','Vermelho'],['light','Claro'],['dark','Escuro'],['bw','P&amp;B']].map(([k,l])=>`<button data-theme="${k}" class="${S.theme===k?'on':''}">${l}</button>`).join('')}</div></div>
  ${standalone()?'':`<div class="row"><div>Instalar na tela inicial<small>${S.ins?'Pronto para instalar.':'Toque para ver como instalar.'}</small></div><button class="chip on" data-install>Instalar</button></div>`}
  <h2>Dados e manutenção</h2>
  <div class="row"><div>Backup dos favoritos<small>Guarde em arquivo ou traga de outro aparelho.</small></div><span style="display:flex;gap:8px"><button class="chip" data-export>Exportar</button><button class="chip" data-import>Importar</button></span></div>

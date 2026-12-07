@@ -1,6 +1,7 @@
 <!-- ===== PORTAL DOS MITOS: integração com o app =====
      Cole este bloco no tema do Blogger, logo ANTES da linha </body>
      (Tema > seta ao lado de "Personalizar" > Editar HTML).
+     Se já existir um bloco antigo "PORTAL DOS MITOS: integração com o app", APAGUE-O antes.
      Só tem efeito quando o blog é aberto dentro do app. O site normal não muda. -->
 <script>
 //<![CDATA[
@@ -11,15 +12,24 @@
     var ao=window.location.ancestorOrigins;
     if(ao&&ao.length){var ok=false;for(var i=0;i<ao.length;i++){if(ao[i].indexOf(APP)>-1)ok=true}if(!ok)return}
   }catch(e){}
-  var d=document;
+  var d=document,VERSAO=5;
   d.documentElement.className+=' pdm-app';
-  /* Esconde tudo o que fica acima do conteúdo principal (banner e menu).
-     Elementos flutuantes (position:fixed) são mantidos. */
+  /* Remove o estilo de versões antigas deste código (se ainda houver) para não haver conflito. */
+  function limparLegado(){var o=d.getElementById('pdm-bw-css');if(o&&o.parentNode)o.parentNode.removeChild(o)}
+  limparLegado();
+  if(window.MutationObserver&&d.head){new MutationObserver(limparLegado).observe(d.head,{childList:true})}
+
+  /* Encontra o campo de leitura (coluna principal com os posts e as páginas). */
   var SEL=['#Blog1','.blog-posts','main','#main','.main-inner','article','.post'];
+  function findMain(){
+    for(var i=0;i<SEL.length;i++){var m=d.querySelector(SEL[i]);if(m)return m}
+    return null;
+  }
+
+  /* 1) Esconde tudo o que fica acima do campo de leitura (banner e menu).
+        Elementos flutuantes (position:fixed) são mantidos. */
   function hide(){
-    var m=null;
-    for(var i=0;i<SEL.length;i++){m=d.querySelector(SEL[i]);if(m)break}
-    if(!m)return;
+    var m=findMain();if(!m)return;
     var n=m;
     while(n!==d.body){
       var p=n.parentNode;
@@ -32,17 +42,147 @@
       n=p;
     }
   }
-  /* Informa ao app qual página está aberta (usado pelos Favoritos). */
+
+  /* 2) Dentro do app, o botão "Modo Preto e Branco" do blog é desativado:
+        quem controla é o app (Mais > Cores do app > P&B). */
+  var BW_TXT=/preto\s*(e|&amp;|&)\s*branco|p\s*&\s*b\b|monocrom|escala\s+de\s+cinza|grayscale/i;
+  var BW_ID=/(^|[-_\s])(bw|pb|preto-?branco|monocrom\w*|gr[ae]yscale)([-_\s]|$)/i;
+  function hideBW(){
+    try{
+      var all=d.querySelectorAll('button,a,label,li,span,div,input,[role=button],[onclick]');
+      for(var i=0;i<all.length;i++){
+        var el=all[i],txt=(el.textContent||'').replace(/\s+/g,' ').trim();
+        var attr=(el.getAttribute('title')||'')+' '+(el.getAttribute('aria-label')||'');
+        var byTxt=(txt.length<=40&&el.children.length<=3&&BW_TXT.test(txt))||BW_TXT.test(attr);
+        var byId=BW_ID.test((el.id||'')+' '+(typeof el.className==='string'?el.className:''))&&txt.length<=80;
+        if(byTxt||byId)el.style.setProperty('display','none','important');
+      }
+      [localStorage,sessionStorage].forEach(function(st){
+        try{for(var k=st.length-1;k>=0;k--){var key=st.key(k);if(BW_ID.test(key)||BW_TXT.test(key))st.removeItem(key)}}catch(e){}
+      });
+      [d.documentElement,d.body].forEach(function(el){
+        if(!el)return;
+        el.className=el.className.split(/\s+/).filter(function(c){return c.indexOf('pdm-')===0||!BW_ID.test(c)}).join(' ');
+        if(/grayscale|saturate/.test(el.style.filter||''))el.style.filter='';
+      });
+    }catch(e){}
+  }
+
+  /* 2b) Dentro do app, nenhuma página fica em tons de cinza por filtro
+         (o P&B do blog, se tiver ficado guardado, é neutralizado aqui). */
+  function killGray(){
+    try{
+      var els=[d.documentElement,d.body],kids=d.body?d.body.children:[],i;
+      for(i=0;i<kids.length;i++)els.push(kids[i]);
+      var m=findMain();
+      if(m){var all=m.getElementsByTagName('*');for(i=0;i<all.length;i++)els.push(all[i])}
+      for(i=0;i<d.images.length;i++)els.push(d.images[i]);
+      for(i=0;i<els.length;i++){
+        var f=window.getComputedStyle(els[i]).filter;
+        if(f&&f.indexOf('grayscale')>-1)els[i].style.setProperty('filter','none','important');
+      }
+    }catch(e){}
+  }
+  if(window.MutationObserver){
+    var tg;
+    var obsG=new MutationObserver(function(){clearTimeout(tg);tg=setTimeout(killGray,200)});
+    obsG.observe(d.documentElement,{attributes:true,attributeFilter:['class','style']});
+    if(d.body)obsG.observe(d.body,{attributes:true,attributeFilter:['class','style']});
+  }
+
+  /* 3) Modo Preto e Branco do app: SÓ no campo de leitura.
+        Fundo branco e textos pretos nos elementos comuns. Imagens, e blocos que têm
+        imagem de fundo (com o texto que estiver por cima), NÃO são alterados: ficam
+        exatamente como no blog. */
+  var BWCSS=[
+   'html.pdm-bw .pdm-read{background-color:#fff!important;background-image:none!important}',
+   'html.pdm-bw .pdm-read [data-pdm-n]{background-color:#fff!important;background-image:none!important;color:#000!important;-webkit-text-fill-color:#000!important;text-shadow:none!important;box-shadow:none!important;border-color:#000!important;outline-color:#000!important;text-decoration-color:#000!important;filter:none!important;mix-blend-mode:normal!important;-webkit-background-clip:border-box!important;background-clip:border-box!important}',
+   'html.pdm-bw .pdm-read [data-pdm-n]::before,html.pdm-bw .pdm-read [data-pdm-n]::after{background-color:transparent!important;background-image:none!important;color:#000!important;-webkit-text-fill-color:#000!important;text-shadow:none!important;box-shadow:none!important}',
+   'html.pdm-bw .pdm-read button[data-pdm-n],html.pdm-bw .pdm-read input[data-pdm-n],html.pdm-bw .pdm-read select[data-pdm-n],html.pdm-bw .pdm-read textarea[data-pdm-n]{border:1px solid #000!important}',
+   'html.pdm-bw .pdm-read .post-body a[data-pdm-n]{text-decoration:underline!important}'
+  ].join('\n');
+  var bwOn=false,mo=null,readEl=null;
+  function hasUrl(v){return !!v&&v.indexOf('url(')>-1}
+  function mark(){
+    /* Classifica cada elemento do campo de leitura:
+       data-pdm-i = "ilha" (tem imagem de fundo, inclusive em ::before/::after): não é tocada;
+       data-pdm-n = comum: recebe fundo branco e texto preto.
+       Tudo que está DENTRO de uma ilha também fica intacto. */
+    if(!readEl)return;
+    try{
+      var all=readEl.getElementsByTagName('*');
+      for(var i=0;i<all.length;i++){
+        var el=all[i];
+        if(el.__pdmD||/^(SCRIPT|STYLE|LINK|META|NOSCRIPT|IMG|VIDEO|CANVAS|IFRAME|SOURCE|PICTURE|BR)$/.test(el.tagName))continue;
+        el.__pdmD=1;
+        if(el.parentElement&&el.parentElement.closest('[data-pdm-i]'))continue;
+        var cs=window.getComputedStyle(el);
+        if(hasUrl(cs.backgroundImage)||hasUrl(window.getComputedStyle(el,'::before').backgroundImage)||hasUrl(window.getComputedStyle(el,'::after').backgroundImage)){
+          /* guarda a cor/sombra originais do texto: assim o texto sobre a imagem não herda o preto */
+          var col=cs.color,fill=cs.getPropertyValue('-webkit-text-fill-color')||cs.color,sh=cs.textShadow;
+          el.__pdmS=el.getAttribute('style');
+          el.style.setProperty('color',col,'important');
+          el.style.setProperty('-webkit-text-fill-color',fill,'important');
+          el.style.setProperty('text-shadow',sh,'important');
+          el.setAttribute('data-pdm-i','1');
+        }else el.setAttribute('data-pdm-n','1');
+      }
+    }catch(e){}
+  }
+  function observe(){
+    if(mo||!window.MutationObserver||!readEl)return;
+    var t;mo=new MutationObserver(function(){clearTimeout(t);t=setTimeout(mark,400)});
+    mo.observe(readEl,{childList:true,subtree:true});
+  }
+  /* O P&B vale só em páginas de leitura: posts e páginas (Glossário, Mapa, Sobre...).
+     A página inicial, buscas e listas por tradição mantêm o visual original do blog. */
+  function leitura(){
+    var p=location.pathname;
+    return /^\/\d{4}\/\d{2}\/.+\.html$/.test(p)||/^\/p\/.+\.html$/.test(p);
+  }
+  function setTheme(t){
+    if(t==='bw'){
+      try{sessionStorage.setItem('pdmTheme','bw')}catch(e){}
+      if(bwOn||!leitura())return;
+      readEl=findMain();if(!readEl)return;
+      bwOn=true;
+      if(!d.getElementById('pdm-bw-css2')){var st=d.createElement('style');st.id='pdm-bw-css2';st.textContent=BWCSS;d.head.appendChild(st)}
+      mark();
+      readEl.className+=' pdm-read';
+      d.documentElement.className+=' pdm-bw';
+      observe();setTimeout(mark,1500);setTimeout(mark,4000);
+    }else{
+      try{sessionStorage.removeItem('pdmTheme')}catch(e){}
+      if(!bwOn)return;bwOn=false;
+      d.documentElement.className=d.documentElement.className.replace(/\s*pdm-bw\b/,'');
+      if(readEl){
+        readEl.className=readEl.className.replace(/\s*pdm-read\b/,'');
+        var all=readEl.getElementsByTagName('*');
+        for(var k=0;k<all.length;k++){
+          var e=all[k];
+          if(e.__pdmS!==undefined){if(e.__pdmS===null)e.removeAttribute('style');else e.setAttribute('style',e.__pdmS);e.__pdmS=undefined}
+          e.removeAttribute('data-pdm-i');e.removeAttribute('data-pdm-n');e.__pdmD=0;
+        }
+      }
+    }
+  }
+  window.addEventListener('message',function(e){
+    if(e.source!==window.parent)return;
+    var m=e.data;if(m&&m.type==='pdm:theme')setTheme(m.theme);
+  });
+  try{if(sessionStorage.getItem('pdmTheme')==='bw')setTheme('bw')}catch(e){}
+
+  /* 4) Informa ao app qual página está aberta (usado pelos Favoritos). */
   function send(){
     try{
       var img=d.querySelector('.post-body img, #Blog1 img, article img');
       var t=d.title.replace(/^Portal dos Mitos:\s*/,'').replace(/\s+/g,' ').trim()||'Portal dos Mitos';
-      window.parent.postMessage({type:'pdm:page',url:location.href.split('#')[0],title:t,img:img?img.src:''},'*');
+      window.parent.postMessage({type:'pdm:page',v:VERSAO,url:location.href.split('#')[0],title:t,img:img?img.src:''},'*');
     }catch(e){}
   }
-  hide();send();
-  d.addEventListener('DOMContentLoaded',function(){hide();send()});
-  window.addEventListener('load',function(){hide();send()});
+  hide();hideBW();killGray();send();
+  d.addEventListener('DOMContentLoaded',function(){hide();hideBW();killGray();send()});
+  window.addEventListener('load',function(){hide();hideBW();killGray();send();setTimeout(function(){hideBW();killGray()},1500)});
 })();
 //]]>
 </script>
